@@ -48,6 +48,7 @@ function layout(){
  W=canvas.width=Math.round(innerWidth*scale);H=canvas.height=Math.round(innerHeight*scale)
  // Old positions mean nothing at the new size.
  pointers.clear();waves.length=0;look={x:0,y:0};hold=null;charge=jelly=0
+ if(shown===STRAINING)shown=mood
  if(!W||!H)return
  // Leave room for the mood buttons, which matters on phones held sideways.
  const room=H-92*scale
@@ -130,13 +131,13 @@ function explode(from,power){
  wake()
 }
 function tick(now){
- frame=0
  debt=Math.min(debt+now-last,STEP*4);last=now
  let moving=true
  while(debt>=STEP){moving=step(now);debt-=STEP}
  if(!moving)for(const d of dots){d.x=d.hx;d.y=d.hy;d.vx=d.vy=0}
  paint(moving?1-debt/STEP:0)
- if(moving)frame=requestAnimationFrame(tick)
+ // `frame` stays set until here, so nothing in a step can start a second loop.
+ frame=moving?requestAnimationFrame(tick):0
 }
 function wake(){if(!frame){last=performance.now();debt=STEP;frame=requestAnimationFrame(tick)}}
 
@@ -149,7 +150,7 @@ const moods=document.querySelector('.moods'),buttons=MOODS.map((m,i)=>{
  moods.append(b);return b
 })
 function setMood(i){
- mood=(i+MOODS.length)%MOODS.length;reactUntil=0
+ mood=(i+MOODS.length)%MOODS.length;reactUntil=0;dizzyAt=-1e9;lastTouch=performance.now()
  buttons.forEach((b,n)=>b.setAttribute('aria-pressed',n===mood))
  canvas.setAttribute('aria-label','Pixel smiley: '+MOODS[mood].name)
  show(mood,{x:cx,y:cy})
@@ -238,14 +239,16 @@ addEventListener('keydown',e=>{
  if(e.key>='1'&&e.key<=String(MOODS.length))setMood(e.key-1)
  else if(e.key==='ArrowRight')setMood(mood+1)
  else if(e.key==='ArrowLeft')setMood(mood-1)
- else if(e.key===' '&&!e.repeat&&!e.target.closest('button,a')){hint.classList.add('done');if(!calm.matches){const p={x:cx,y:cy};poke(p);hold={...p,id:'space',since:performance.now()}}}
+ else if(e.key===' '&&!e.repeat&&!e.target.closest('button,a')){hint.classList.add('done');if(!calm.matches){const p={x:cx,y:cy};poke(p);hold=hold||{...p,id:'space',since:performance.now()}}}
 })
 addEventListener('keyup',e=>{if(e.key===' '&&hold&&hold.id==='space')release(true)})
 
 // Small signs of life: recover from a poke, and blink now and then.
 setInterval(()=>{
  const now=performance.now()
- if(reactUntil&&now>reactUntil){reactUntil=0;show(mood,{x:cx,y:cy})}
+ // Nobody can hold on forever.
+ if(hold&&now-hold.since>6000)release(true)
+ if(reactUntil&&now>reactUntil&&!hold){reactUntil=0;show(mood,{x:cx,y:cy})}
  if(document.hidden||calm.matches)return
  if(hold)lastTouch=now
  if(shown===ASLEEP){
@@ -261,7 +264,7 @@ setInterval(()=>{
   setTimeout(()=>{open=1;if(performance.now()>settledAt)redraw()},130)
  }
 },80)
-calm.addEventListener('change',()=>{invite();dizzyAt=breathAt=-1e9;pointers.clear();waves.length=0;look={x:0,y:0};open=1;reactUntil=0;shown=mood;layout()})
+calm.addEventListener('change',()=>{invite();dizzyAt=breathAt=-1e9;lastTouch=performance.now();pointers.clear();waves.length=0;look={x:0,y:0};open=1;reactUntil=0;shown=mood;layout()})
 addEventListener('resize',layout)
 layout()
 setMood(0)
