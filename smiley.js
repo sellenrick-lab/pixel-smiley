@@ -15,11 +15,8 @@ const MOODS=[
 ]
 const HEAD='M5 0H11V1H13V2H14V3H15V5H16V11H15V13H14V14H13V15H11V16H5V15H3V14H2V13H1V11H0V5H1V3H2V2H3V1H5Z'
 const SURPRISED=3,CELLS=21.8,STEP=1000/60
-const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d')
+const canvas=document.querySelector('canvas'),drawDots=createPainter(canvas)
 const calm=matchMedia('(prefers-reduced-motion: reduce)')
-// From a resting grey speck to a full lime pixel.
-const SHADES=Array.from({length:9},(_,i)=>{const t=i/8,m=(a,b)=>Math.round(a+(b-a)*t);return `rgb(${m(72,192)},${m(76,252)},${m(74,56)})`})
-
 let W=0,H=0,scale=1,R=0,cell=0,cx=0,cy=0,dots=[]
 let mood=0,shown=0,look={x:0,y:0},open=1,reactUntil=0,nextBlink=3000,settledAt=0
 const pointers=new Map(),waves=[]
@@ -56,16 +53,9 @@ function layout(){
  }
  paint()
 }
-function paint(){
- ctx.clearRect(0,0,W,H)
- // Draw one shade at a time, specks first, so lit pixels stay on top.
- const layers=SHADES.map(()=>[])
- for(const d of dots)layers[Math.round(d.lit*8)].push(d)
- layers.forEach((list,i)=>{
-  ctx.fillStyle=SHADES[i]
-  for(const d of list){const s=cell*(.19+.64*d.lit);ctx.fillRect(d.x-s/2,d.y-s/2,s,s)}
- })
-}
+// Movement runs at a fixed 60 steps a second; faster screens get the
+// positions in between.
+function paint(back=0){drawDots(dots,W,H,cell,back)}
 function step(now){
  const pushes=[]
  for(const p of pointers.values())if(p.down||now-p.moved<140)pushes.push(p)
@@ -74,11 +64,11 @@ function step(now){
  for(const d of dots){
   let fx=(d.hx-d.x)*.068,fy=(d.hy-d.y)*.068
   for(const p of pushes){
-   const dx=d.x-p.x,dy=d.y-p.y,r=Math.hypot(dx,dy)||1
+   const dx=d.x-p.x,dy=d.y-p.y,r=Math.sqrt(dx*dx+dy*dy)||1
    if(r<reach){const f=(reach-r)*.115;fx+=f*dx/r;fy+=f*dy/r}
   }
   for(const w of waves){
-   const dx=d.hx-w.x,dy=d.hy-w.y,r=Math.hypot(dx,dy)||1,off=Math.abs(r-w.r)
+   const dx=d.hx-w.x,dy=d.hy-w.y,r=Math.sqrt(dx*dx+dy*dy)||1,off=Math.abs(r-w.r)
    if(off<R*.2){const f=(1-off/(R*.2))*R*.03*w.power;fx+=f*dx/r;fy+=f*dy/r}
   }
   d.vx=(d.vx+fx)*.84;d.vy=(d.vy+fy)*.84;d.x+=d.vx;d.y+=d.vy
@@ -96,7 +86,7 @@ function tick(now){
  let moving=true
  while(debt>=STEP){moving=step(now);debt-=STEP}
  if(!moving)for(const d of dots){d.x=d.hx;d.y=d.hy;d.vx=d.vy=0}
- paint()
+ paint(moving?1-debt/STEP:0)
  if(moving)frame=requestAnimationFrame(tick)
 }
 function wake(){if(!frame){last=performance.now();debt=STEP;frame=requestAnimationFrame(tick)}}
