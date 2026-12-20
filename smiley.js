@@ -40,6 +40,8 @@ function redraw(from){
 function layout(){
  scale=Math.min(2,devicePixelRatio||1)
  W=canvas.width=Math.round(innerWidth*scale);H=canvas.height=Math.round(innerHeight*scale)
+ // Old positions mean nothing at the new size.
+ pointers.clear();waves.length=0;look={x:0,y:0}
  if(!W||!H)return
  // Leave room for the mood buttons, which matters on phones held sideways.
  const room=H-92*scale
@@ -128,20 +130,23 @@ function lookAt(p){
  look={x,y}
  if(performance.now()>settledAt)redraw()
 }
+function poke(p){
+ waves.push({...p,r:0,power:1});if(waves.length>8)waves.shift()
+ if(Math.hypot(p.x-cx,p.y-cy)<R){reactUntil=performance.now()+750;show(SURPRISED,p)}
+ wake()
+}
 canvas.addEventListener('pointerdown',e=>{
  if(e.button)return
  const p=at(e);hint.classList.add('done')
  if(calm.matches)return
  try{canvas.setPointerCapture(e.pointerId)}catch{}
  pointers.set(e.pointerId,{...p,down:true,moved:performance.now()})
- waves.push({...p,r:0,power:1});if(waves.length>8)waves.shift()
- if(Math.hypot(p.x-cx,p.y-cy)<R){reactUntil=performance.now()+750;show(SURPRISED,p)}
- wake()
+ poke(p)
 })
 canvas.addEventListener('pointermove',e=>{
  if(calm.matches)return
- const p=at(e),known=pointers.get(e.pointerId)
- pointers.set(e.pointerId,{...p,down:!!known&&known.down,moved:performance.now()})
+ const p=at(e)
+ pointers.set(e.pointerId,{...p,down:e.buttons>0,moved:performance.now()})
  lookAt(p);wake()
 })
 function lift(e){
@@ -157,6 +162,7 @@ addEventListener('keydown',e=>{
  if(e.key>='1'&&e.key<=String(MOODS.length))setMood(e.key-1)
  else if(e.key==='ArrowRight')setMood(mood+1)
  else if(e.key==='ArrowLeft')setMood(mood-1)
+ else if(e.key===' '&&!e.repeat&&!e.target.closest('button,a')){hint.classList.add('done');if(!calm.matches)poke({x:cx,y:cy})}
 })
 
 // Small signs of life: recover from a poke, and blink now and then.
@@ -167,7 +173,8 @@ setInterval(()=>{
  if(now>nextBlink&&!reactUntil&&now>settledAt){
   nextBlink=now+2600+Math.random()*3800
   open=.14;redraw()
-  setTimeout(()=>{open=1;redraw()},130)
+  // A mood change already reopens his eyes; redrawing would cut its ring short.
+  setTimeout(()=>{open=1;if(performance.now()>settledAt)redraw()},130)
  }
 },80)
 calm.addEventListener('change',()=>{invite();pointers.clear();waves.length=0;look={x:0,y:0};open=1;reactUntil=0;shown=mood;layout()})
@@ -175,4 +182,4 @@ addEventListener('resize',layout)
 layout()
 setMood(0)
 // A hello ripple, so it's clear the pixels move.
-if(!calm.matches)setTimeout(()=>{waves.push({x:cx,y:cy,r:0,power:.8});wake()},900)
+setTimeout(()=>{if(!calm.matches){waves.push({x:cx,y:cy,r:0,power:.8});wake()}},900)

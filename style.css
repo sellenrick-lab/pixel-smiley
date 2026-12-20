@@ -10,14 +10,14 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 .hint.done{opacity:0}
 .moods{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:4px;padding:6px;border-radius:12px;background:#101112cc}
 .moods button{display:grid;place-items:center;width:46px;height:46px;padding:0;border:0;border-radius:8px;background:none;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-.moods svg{width:30px;height:30px;fill:#606365}
+.moods svg{width:30px;height:30px;fill:#7d8183}
 .moods .cut{fill:var(--bg)}
 .moods [aria-pressed=true] svg{fill:var(--accent)}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-@media(hover:hover){.moods [aria-pressed=false]:hover svg{fill:#a3a5a6}}
+@media(hover:hover){.moods [aria-pressed=false]:hover svg{fill:#c4c6c7}}
 @media(prefers-reduced-motion:no-preference){
  .moods svg{transition:fill .18s,transform .2s cubic-bezier(.2,.8,.2,1)}
  .moods button:active svg{transform:scale(.88)}
 }
 @media(max-width:360px){.moods button{width:42px}.moods{gap:2px}}
-@media(max-height:460px){.hint{display:none}}
+@media(max-height:460px),(max-height:640px) and (min-aspect-ratio:3/4){.hint{display:none}}
