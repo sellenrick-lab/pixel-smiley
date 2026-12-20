@@ -1,19 +1,19 @@
 // Draws every pixel in one call on the graphics chip. smiley.js decides where
 // the pixels are; this only puts them on screen.
 const VERTEX=`
-attribute vec3 dot; // x, y, lit
+attribute vec3 pixel; // x, y, lit
 uniform vec2 size;
 uniform float cell;
 varying float lit, side, box;
 void main(){
- lit=dot.z;
+ lit=pixel.z;
  side=cell*(.19+.64*lit);
  box=ceil(side)+2.;
  gl_PointSize=box;
- gl_Position=vec4(dot.x/size.x*2.-1.,1.-dot.y/size.y*2.,0.,1.);
+ gl_Position=vec4(pixel.x/size.x*2.-1.,1.-pixel.y/size.y*2.,0.,1.);
 }`
 const FRAGMENT=`
-precision highp float;
+precision mediump float;
 varying float lit, side, box;
 void main(){
  // Soften only the last screen pixel, so squares glide instead of jumping.
@@ -23,18 +23,33 @@ void main(){
  gl_FragColor=vec4(mix(vec3(72.,76.,74.),vec3(192.,252.,56.),lit)/255.*a,a);
 }`
 
+function buildProgram(gl){
+ const program=gl.createProgram()
+ for(const [type,source] of [[gl.VERTEX_SHADER,VERTEX],[gl.FRAGMENT_SHADER,FRAGMENT]]){
+  const shader=gl.createShader(type)
+  gl.shaderSource(shader,source);gl.compileShader(shader);gl.attachShader(program,shader)
+ }
+ gl.bindAttribLocation(program,0,'pixel')
+ gl.linkProgram(program)
+ return program
+}
+// Try the shaders on a spare canvas, because a canvas that has used WebGL can't
+// go back to plain drawing.
+function shadersWork(){
+ const gl=document.createElement('canvas').getContext('webgl')
+ if(!gl)return false
+ const works=gl.getProgramParameter(buildProgram(gl),gl.LINK_STATUS)
+ gl.getExtension('WEBGL_lose_context')?.loseContext()
+ return works
+}
+
 function createPainter(canvas){
- const gl=canvas.getContext('webgl',{alpha:false,antialias:false,depth:false})
+ const gl=shadersWork()&&canvas.getContext('webgl',{alpha:false,antialias:false,depth:false})
  if(!gl)return flatPainter(canvas)
  let size,cell,data=new Float32Array(0)
  function setUp(){
-  const program=gl.createProgram()
-  for(const [type,source] of [[gl.VERTEX_SHADER,VERTEX],[gl.FRAGMENT_SHADER,FRAGMENT]]){
-   const shader=gl.createShader(type)
-   gl.shaderSource(shader,source);gl.compileShader(shader);gl.attachShader(program,shader)
-  }
-  gl.bindAttribLocation(program,0,'dot')
-  gl.linkProgram(program);gl.useProgram(program)
+  const program=buildProgram(gl)
+  gl.useProgram(program)
   size=gl.getUniformLocation(program,'size');cell=gl.getUniformLocation(program,'cell')
   gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
   gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0)
